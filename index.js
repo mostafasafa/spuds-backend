@@ -1,3 +1,4 @@
+const path = require('path');
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const cors = require('cors');
@@ -37,6 +38,12 @@ app.use('/api/v1/users', userRouter);
 app.use('/api/v1/menu', menuRouter);
 app.use('/api/v1/toppings', toppingRouter);
 app.use('/api/v1/orders', orderRouter);
+
+// Serve the frontend from the same HTTPS server (Lab 11: "frontend served from same server").
+// Same origin = the SameSite=Strict cookie is always sent and the browser needs no CORS.
+if (process.env.FRONTEND_DIR) {
+  app.use(express.static(path.resolve(__dirname, process.env.FRONTEND_DIR)));
+}
 
 // Unknown API routes and errors
 app.use('/api', notFound);

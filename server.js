@@ -15,7 +15,7 @@ const { attachRealtime } = require('./utils/realtime.js');
 const dotenv = require('dotenv');
 dotenv.config();
 
-const hostname = process.env.HOSTNAME;
+const hostname = process.env.HOST || 'localhost'; // HOSTNAME is already used by Windows/Git Bash
 const httpPort = process.env.PORT;
 const httpsPort = process.env.HTTPS_PORT;
 

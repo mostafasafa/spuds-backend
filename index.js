@@ -8,6 +8,7 @@ const userRouter = require('./routes/userRoutes');
 const authRouter = require('./routes/authRoutes');
 const menuRouter = require('./routes/menuRoutes');
 const toppingRouter = require('./routes/toppingRoutes');
+const orderRouter = require('./routes/orderRoutes');
 const { apiLimiter } = require('./middlewares/loginLimiter');
 const logRequest = require('./middlewares/logRequest');
 const { notFound, errorHandler } = require('./middlewares/errorHandler');
@@ -35,6 +36,7 @@ app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/users', userRouter);
 app.use('/api/v1/menu', menuRouter);
 app.use('/api/v1/toppings', toppingRouter);
+app.use('/api/v1/orders', orderRouter);
 
 // Unknown API routes and errors
 app.use('/api', notFound);

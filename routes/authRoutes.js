@@ -1,19 +1,25 @@
 const express = require('express');
 const {
-    registerUser, 
+    registerUser,
     loginUser,
-    logoutUser
+    logoutUser,
+    getCurrentUser
 } = require('../controllers/authController');
+const { verifyToken } = require('../middlewares/authMiddlewares');
+const { loginLimiter } = require('../middlewares/loginLimiter');
 
 const authRouter = express.Router();
 
-// Register a new user
+// Register a new customer
 authRouter.post('/register', registerUser);
 
-// Login a user
-authRouter.post('/login', loginUser);
+// Login a user (max 5 attempts per minute per IP)
+authRouter.post('/login', loginLimiter, loginUser);
 
-// Logout a user
-authRouter.post('/logout', logoutUser);
+// Logout a user (clears the cookie)
+authRouter.post('/logout', verifyToken, logoutUser);
+
+// Who is logged in?
+authRouter.get('/me', verifyToken, getCurrentUser);
 
 module.exports = authRouter;

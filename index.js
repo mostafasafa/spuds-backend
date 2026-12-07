@@ -1,32 +1,40 @@
 const express = require('express');
 const cookieParser = require('cookie-parser');
-const rateLimit = require('express-rate-limit');
 const cors = require('cors');
+const dotenv = require('dotenv');
+dotenv.config();
 
 const userRouter = require('./routes/userRoutes');
 const authRouter = require('./routes/authRoutes');
+const { apiLimiter } = require('./middlewares/loginLimiter');
+const logRequest = require('./middlewares/logRequest');
+const { notFound, errorHandler } = require('./middlewares/errorHandler');
 
 // Create an instance of the Express application
-const app = express(); 
+const app = express();
 
-// Rate limiting middleware to prevent abuse
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 5, // Limit each IP to 5 requests per windowMs
-  message: 'Too many requests from this IP, please try again later.'
-});
- 
-// Use middleware to parse JSON data from request bodies
-app.use(express.json());
+// Middleware runs top to bottom, so order matters (Lecture 8)
+app.use(logRequest);
+
+// Use middleware to parse JSON data from request bodies (limit stops huge bodies)
+app.use(express.json({ limit: '10kb' }));
+
+// CORS: only the frontend origin may call the API, with cookies (Lab 11)
 app.use(cors({
-  origin: 'http://127.0.0.1:5500',
+  origin: process.env.FRONTEND_ORIGIN,
   credentials: true
 }));
-app.use(cookieParser());
-app.use(limiter); // Apply rate limiting to all requests
 
-app.use('/users', userRouter);
-app.use('/auth', authRouter);
+app.use(cookieParser());
+
+// Versioned API routes (/api/v1), rate limited
+app.use('/api/v1', apiLimiter);
+app.use('/api/v1/auth', authRouter);
+app.use('/api/v1/users', userRouter);
+
+// Unknown API routes and errors
+app.use('/api', notFound);
+app.use(errorHandler);
 
 module.exports = {
   app,

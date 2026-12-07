@@ -1,29 +1,21 @@
 const express = require('express');
 const {
+  getMyProfile,
+  updateMyProfile,
   retrieveAllUsers,
-  createUser,
-  retrieveUserById,
-  updateUserById,
-  deleteUserById,
-  getEmployeesAndManagers
+  deleteUserById
 } = require('../controllers/userController');
 
-const { verifyAdmin } = require('../middlewares/authMiddlewares');
+const { verifyToken, verifyAdmin } = require('../middlewares/authMiddlewares');
 
 const userRouter = express.Router();
 
-userRouter.use(verifyAdmin);
+// Own profile (any logged-in user). Fixed routes go before /:id.
+userRouter.get('/me', verifyToken, getMyProfile);
+userRouter.put('/me', verifyToken, updateMyProfile);
 
-// All users
-userRouter.post('/', createUser)        // Add new user
-userRouter.get('/', retrieveAllUsers);  // Get all users
+// Admin only
+userRouter.get('/', verifyAdmin, retrieveAllUsers);       // Get all users
+userRouter.delete('/:id', verifyAdmin, deleteUserById);   // Delete a specific user
 
-// Specific user
-userRouter.get('/:id', retrieveUserById); // Get a specific user
-userRouter.put('/:id', updateUserById); // Update a specific user
-userRouter.delete('/:id', deleteUserById); // Delete a specific user
-
-// Get employees and their managers
-userRouter.get('/managers', getEmployeesAndManagers);
-
-module.exports = userRouter; 
+module.exports = userRouter;

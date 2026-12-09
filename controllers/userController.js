@@ -1,4 +1,4 @@
-const userModel = require('../models/userModel');
+const { db } = require('../db');
 const {
     cleanText,
     validateName,
@@ -6,21 +6,23 @@ const {
     validateAddress,
     isPositiveId
 } = require('../utils/validators');
-const logSecurityEvent = require('../utils/securityLogger');
+
+// Columns that are safe to send to the client (never the PASSWORD hash)
+const PUBLIC_COLUMNS = 'ID, USERNAME, EMAIL, PHONE, ADDRESS, ROLE, CREATED_AT';
 
 // GET /api/v1/users/me  (customer: own profile)
 const getMyProfile = async (req, res) => {
     try {
-        const user = await userModel.findUserById(req.user.id);
+        const [users] = await db.query(`SELECT ${PUBLIC_COLUMNS} FROM USERS WHERE ID = ?`, [req.user.id]);
 
-        if (!user) {
+        if (users.length === 0) {
             return res.status(404).json({
                 message: "User not found"
             });
         }
 
         return res.status(200).json({
-            data: user
+            data: users[0]
         });
     } catch (error) {
         return res.status(500).json({
@@ -46,24 +48,24 @@ const updateMyProfile = async (req, res) => {
     }
 
     try {
-        const affectedRows = await userModel.updateUserProfile(
-            req.user.id,
-            username,
-            phone || null,
-            address || null
-        );
+        const query = `
+            UPDATE USERS
+            SET USERNAME = ?, PHONE = ?, ADDRESS = ?
+            WHERE ID = ?
+        `;
+        const [result] = await db.query(query, [username, phone || null, address || null, req.user.id]);
 
-        if (affectedRows === 0) {
+        if (result.affectedRows === 0) {
             return res.status(404).json({
                 message: "User not found"
             });
         }
 
-        const updatedUser = await userModel.findUserById(req.user.id);
+        const [users] = await db.query(`SELECT ${PUBLIC_COLUMNS} FROM USERS WHERE ID = ?`, [req.user.id]);
 
         return res.status(200).json({
             message: "Profile updated successfully",
-            data: updatedUser
+            data: users[0]
         });
     } catch (error) {
         return res.status(500).json({
@@ -75,7 +77,7 @@ const updateMyProfile = async (req, res) => {
 // GET /api/v1/users  (admin: all users, without password hashes)
 const retrieveAllUsers = async (req, res) => {
     try {
-        const users = await userModel.findAllUsers();
+        const [users] = await db.query(`SELECT ${PUBLIC_COLUMNS} FROM USERS ORDER BY ID`);
 
         return res.status(200).json({
             status: "success",
@@ -107,15 +109,14 @@ const deleteUserById = async (req, res) => {
     }
 
     try {
-        const affectedRows = await userModel.deleteUserById(id);
+        // The user's orders are kept: ORDERS.USER_ID becomes NULL (ON DELETE SET NULL)
+        const [result] = await db.query(`DELETE FROM USERS WHERE ID = ?`, [id]);
 
-        if (affectedRows === 0) {
+        if (result.affectedRows === 0) {
             return res.status(404).json({
                 message: "User not found"
             });
         }
-
-        logSecurityEvent('USER_DELETED', { adminId: req.user.id, deletedUserId: id });
 
         return res.status(200).json({
             message: "User deleted successfully"

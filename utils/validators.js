@@ -6,6 +6,9 @@ const sanitizeInput = (value) => {
     return value.trim().toLowerCase();
 };
 
+// The menu categories allowed in MENU_ITEMS.CATEGORY
+const MENU_CATEGORIES = ['potato', 'side', 'drink', 'dessert'];
+
 // Trim only (keeps the original letter case, used for names and addresses)
 const cleanText = (value) => {
     if (typeof value !== 'string') return '';
@@ -87,6 +90,7 @@ const isValidPrice = (value, allowZero = false) => {
 };
 
 module.exports = {
+    MENU_CATEGORIES,
     sanitizeInput,
     cleanText,
     isValidEmail,

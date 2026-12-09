@@ -1,8 +1,3 @@
-// const fs = require('fs');
-// const http = require('http');
-// const https = require('https');
-
-// update: use our server
 const { app } = require('./index.js');
 const {
   db,
@@ -12,76 +7,36 @@ const {
   createOrderTable,
   createOrderItemTable,
   createOrderItemToppingTable } = require('./db.js');
-const seedDatabase = require('./utils/seed.js');
 const dotenv = require('dotenv');
 dotenv.config();
 
-const hostname = process.env.HOST || 'localhost'; // HOSTNAME is already used by Windows/Git Bash
-const httpPort = process.env.PORT;
-const httpsPort = process.env.HTTPS_PORT;
-
-async function createTables() {
-  // Parents first, children after
-  await db.query(createUserTable);
-  console.log('Users table created or already exists.');
-
-  await db.query(createMenuItemTable);
-  console.log('Menu items table created or already exists.');
-
-  await db.query(createToppingTable);
-  console.log('Toppings table created or already exists.');
-
-  await db.query(createOrderTable);
-  console.log('Orders table created or already exists.');
-
-  await db.query(createOrderItemTable);
-  console.log('Order items table created or already exists.');
-
-  await db.query(createOrderItemToppingTable);
-  console.log('Order item toppings table created or already exists.');
-}
+// HOSTNAME is already used by Windows/Git Bash, so our own setting is called HOST
+const hostname = process.env.HOST || 'localhost';
 
 async function startServer() {
   try {
-    await createTables(); 
-    await seedDatabase(); // del: no seeding
+    // Parents first, children after
+    await db.query(createUserTable);
+    console.log('Users table created or already exists.');
 
-    // const hasCertificate = fs.existsSync(process.env.SSL_KEY_PATH || '') &&
-    //   fs.existsSync(process.env.SSL_CERT_PATH || '');
+    await db.query(createMenuItemTable);
+    console.log('Menu items table created or already exists.');
 
-    // if (hasCertificate) {
-      // HTTPS server (Lab 4.1 server example, with the https module and a certificate):
-      // the API and the frontend both use encrypted TLS connections.
-      // const httpsServer = https.createServer({
-      //   key: fs.readFileSync(process.env.SSL_KEY_PATH),
-      //   cert: fs.readFileSync(process.env.SSL_CERT_PATH)
-      // }, app);
+    await db.query(createToppingTable);
+    console.log('Toppings table created or already exists.');
 
-      // httpsServer.listen(httpsPort, hostname, () => {
-      //   console.log(`HTTPS server running at https://${hostname}:${httpsPort}`);
-      // });
+    await db.query(createOrderTable);
+    console.log('Orders table created or already exists.');
 
-      // Plain HTTP server: never serves data, only redirects to HTTPS (301)
-      // const httpServer = http.createServer((req, res) => {
-      //   res.statusCode = 301;
-      //   res.setHeader('Location', `https://${hostname}:${httpsPort}${req.url}`);
-      //   res.end();
-      // });
+    await db.query(createOrderItemTable);
+    console.log('Order items table created or already exists.');
 
-      app.listen(httpPort, hostname, () => {
-        console.log(`HTTP server running at http://${hostname}:${httpPort} (redirects to HTTPS)`);
-      });
-    // } else {
-    //   // Fallback for development without a certificate (README explains how to create one)
-    //   console.warn('No SSL certificate found: running over plain HTTP only.');
-    //   console.warn('Set COOKIE_SECURE=false in .env or the login cookie will not be saved.');
+    await db.query(createOrderItemToppingTable);
+    console.log('Order item toppings table created or already exists.');
 
-    //   const httpServer = http.createServer(app);
-
-    //   httpServer.listen(httpPort, hostname, () => {
-    //     console.log(`Server is running at http://${hostname}:${httpPort}`);
-    //   });
-    // }
+    app.listen(process.env.PORT, hostname, () => {
+      console.log(`Server is running at http://${hostname}:${process.env.PORT}`);
+    });
   } catch (error) {
     console.error('Error initializing the database:', error);
     process.exitCode = 1;

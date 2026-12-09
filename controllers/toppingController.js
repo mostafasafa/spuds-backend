@@ -1,10 +1,10 @@
-const toppingModel = require('../models/toppingModel');
+const { db } = require('../db');
 const { isPositiveId } = require('../utils/validators');
 
 // GET /api/v1/toppings  (public: available toppings for the builder)
 const retrieveToppings = async (req, res) => {
     try {
-        const toppings = await toppingModel.findAllToppings(false);
+        const [toppings] = await db.query(`SELECT * FROM TOPPINGS WHERE IS_AVAILABLE = TRUE ORDER BY NAME`);
 
         return res.status(200).json({
             status: "success",
@@ -21,7 +21,7 @@ const retrieveToppings = async (req, res) => {
 // GET /api/v1/toppings/all  (admin: includes hidden toppings)
 const retrieveToppingsForAdmin = async (req, res) => {
     try {
-        const toppings = await toppingModel.findAllToppings(true);
+        const [toppings] = await db.query(`SELECT * FROM TOPPINGS ORDER BY NAME`);
 
         return res.status(200).json({
             status: "success",
@@ -37,13 +37,19 @@ const retrieveToppingsForAdmin = async (req, res) => {
 
 // POST /api/v1/toppings  (admin; body already checked by validateTopping)
 const createTopping = async (req, res) => {
+    const { name, price, isAvailable } = req.body;
+
     try {
-        const newId = await toppingModel.createTopping(req.body);
-        const newTopping = await toppingModel.findToppingById(newId);
+        const [result] = await db.query(
+            `INSERT INTO TOPPINGS (NAME, PRICE, IS_AVAILABLE) VALUES (?, ?, ?)`,
+            [name, price, isAvailable]
+        );
+
+        const [toppings] = await db.query(`SELECT * FROM TOPPINGS WHERE ID = ?`, [result.insertId]);
 
         return res.status(201).json({
             message: "Topping created successfully",
-            data: newTopping
+            data: toppings[0]
         });
     } catch (error) {
         if (error.code === 'ER_DUP_ENTRY') {
@@ -67,21 +73,25 @@ const updateTopping = async (req, res) => {
     }
 
     const id = Number(req.params.id);
+    const { name, price, isAvailable } = req.body;
 
     try {
-        const affectedRows = await toppingModel.updateTopping(id, req.body);
+        const [result] = await db.query(
+            `UPDATE TOPPINGS SET NAME = ?, PRICE = ?, IS_AVAILABLE = ? WHERE ID = ?`,
+            [name, price, isAvailable, id]
+        );
 
-        if (affectedRows === 0) {
+        if (result.affectedRows === 0) {
             return res.status(404).json({
                 message: "Topping not found"
             });
         }
 
-        const updatedTopping = await toppingModel.findToppingById(id);
+        const [toppings] = await db.query(`SELECT * FROM TOPPINGS WHERE ID = ?`, [id]);
 
         return res.status(200).json({
             message: "Topping updated successfully",
-            data: updatedTopping
+            data: toppings[0]
         });
     } catch (error) {
         if (error.code === 'ER_DUP_ENTRY') {
@@ -107,22 +117,25 @@ const deleteTopping = async (req, res) => {
     const id = Number(req.params.id);
 
     try {
-        const topping = await toppingModel.findToppingById(id);
+        const [toppings] = await db.query(`SELECT ID FROM TOPPINGS WHERE ID = ?`, [id]);
 
-        if (!topping) {
+        if (toppings.length === 0) {
             return res.status(404).json({
                 message: "Topping not found"
             });
         }
 
-        if (await toppingModel.isToppingInOrders(id)) {
-            await toppingModel.hideTopping(id);
+        // Is this topping part of any past order?
+        const [used] = await db.query(`SELECT COUNT(*) AS total FROM ORDER_ITEM_TOPPINGS WHERE TOPPING_ID = ?`, [id]);
+
+        if (used[0].total > 0) {
+            await db.query(`UPDATE TOPPINGS SET IS_AVAILABLE = FALSE WHERE ID = ?`, [id]);
             return res.status(200).json({
                 message: "Topping appears in past orders, so it was hidden instead of deleted"
             });
         }
 
-        await toppingModel.deleteTopping(id);
+        await db.query(`DELETE FROM TOPPINGS WHERE ID = ?`, [id]);
 
         return res.status(200).json({
             message: "Topping deleted successfully"

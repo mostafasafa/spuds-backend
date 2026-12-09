@@ -1,5 +1,4 @@
-const { cleanText, isValidPrice } = require('../utils/validators');
-const { CATEGORIES } = require('../models/menuModel');
+const { cleanText, isValidPrice, MENU_CATEGORIES } = require('../utils/validators');
 
 // Lab 5.2 Exercise 3: validation lives in middleware so the controller
 // only has to save the data. Valid data is cleaned and saved in req.body.
@@ -32,8 +31,8 @@ const validateMenuItem = (req, res, next) => {
         return res.status(400).json({ message: 'Price must be a positive number with at most 2 decimals' });
     }
 
-    if (!CATEGORIES.includes(category)) {
-        return res.status(400).json({ message: `Category must be one of: ${CATEGORIES.join(', ')}` });
+    if (!MENU_CATEGORIES.includes(category)) {
+        return res.status(400).json({ message: `Category must be one of: ${MENU_CATEGORIES.join(', ')}` });
     }
 
     // Only relative image paths or https links are accepted (no javascript: URLs)

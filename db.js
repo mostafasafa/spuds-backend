@@ -10,6 +10,7 @@ const db = mysql.createPool({
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
+    connectionLimit: 10
 }); // configs
 
 // Parents first, children after (Lecture 8: Create Table)
@@ -63,17 +64,15 @@ const createOrderTable = `CREATE TABLE IF NOT EXISTS ORDERS (
     );
 `;
 
-// Order items: one order has many items (1:M), CASCADE removes them with the order.
+// Order items: one order has many items (1:M).
 // UNIT_PRICE is copied at order time so later menu price changes do not change old orders.
-
-// del: on delete cascade
 const createOrderItemTable = `CREATE TABLE IF NOT EXISTS ORDER_ITEMS (
         ID INT AUTO_INCREMENT PRIMARY KEY,
         ORDER_ID INT NOT NULL,
         MENU_ITEM_ID INT NOT NULL,
         QUANTITY INT NOT NULL CHECK (QUANTITY BETWEEN 1 AND 10),
         UNIT_PRICE DECIMAL(6,2) NOT NULL,
-        FOREIGN KEY (ORDER_ID) REFERENCES ORDERS(ID) ON DELETE CASCADE,
+        FOREIGN KEY (ORDER_ID) REFERENCES ORDERS(ID),
         FOREIGN KEY (MENU_ITEM_ID) REFERENCES MENU_ITEMS(ID)
     );
 `;
@@ -85,7 +84,7 @@ const createOrderItemToppingTable = `CREATE TABLE IF NOT EXISTS ORDER_ITEM_TOPPI
         ORDER_ITEM_ID INT NOT NULL,
         TOPPING_ID INT NOT NULL,
         PRICE DECIMAL(6,2) NOT NULL,
-        FOREIGN KEY (ORDER_ITEM_ID) REFERENCES ORDER_ITEMS(ID) ON DELETE CASCADE,
+        FOREIGN KEY (ORDER_ITEM_ID) REFERENCES ORDER_ITEMS(ID),
         FOREIGN KEY (TOPPING_ID) REFERENCES TOPPINGS(ID)
     );
 `;

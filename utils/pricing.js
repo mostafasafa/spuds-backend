@@ -1,4 +1,3 @@
-// FEATURE: works out the order total from database prices (never from the browser).
 // Server-side pricing (Insecure design / price tampering protection):
 // the browser never sends prices. The server finds every item and topping in the
 // database rows it loaded and calculates the total itself.

@@ -1,5 +1,4 @@
 const jwt = require('jsonwebtoken');
-const logSecurityEvent = require('../utils/securityLogger');
 
 // Authentication: "Who are you?" (Lab 9.1)
 // Reads the JWT from the HttpOnly cookie, verifies the signature and expiry,
@@ -23,7 +22,6 @@ const verifyToken = (req, res, next) => {
         next();
 
     } catch (error){
-        logSecurityEvent('INVALID_TOKEN', { ip: req.ip, url: req.originalUrl });
         return res.status(401).json({
             message: "Invalid or expired token"
         });
@@ -36,12 +34,6 @@ const verifyToken = (req, res, next) => {
 const verifyRole = (...allowedRoles) => {
     return (req, res, next) => {
         if (!req.user || !allowedRoles.includes(req.user.role)) {
-            logSecurityEvent('ACCESS_DENIED', {
-                userId: req.user ? req.user.id : null,
-                role: req.user ? req.user.role : null,
-                method: req.method,
-                url: req.originalUrl
-            });
             return res.status(403).json({
                 message: "Access denied"
             });

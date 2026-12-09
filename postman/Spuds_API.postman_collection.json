@@ -1,21 +1,103 @@
 {
   "info": {
-    "name": "Spuds API",
-    "description": "Postman tests for the Spuds backend. Cookies are kept in Postman's cookie jar after login (no Bearer header). Turn OFF Settings > General > SSL certificate verification because the local certificate is self-signed.",
+    "name": "Spuds API (complete)",
+    "description": "Every Spuds endpoint, in an order that can be run top to bottom with the Collection Runner.\n\nBefore running:\n1. Start the backend (npm start). It runs on http://localhost:5000.\n2. Make sure the starter data (database/sample-data.sql) was added and the admin account exists.\n3. Set the collection variables adminEmail and adminPassword to your admin account.\n\nLogin works with the jwt HttpOnly cookie, which Postman keeps in its cookie jar (no Authorization header). Each request has a test that checks the expected status code. Request IDs are saved into collection variables automatically, so the collection works on any database.\n\nThe login rate limit allows 5 attempts per minute per IP. The main run uses 3 logins; folder 8 is meant to be run on its own, after waiting one minute.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
-      "value": "https://localhost:5443/api/v1"
+      "value": "http://localhost:5000/api/v1"
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@spuds.com"
+    },
+    {
+      "key": "adminPassword",
+      "value": "Change_Me_123!"
+    },
+    {
+      "key": "customerEmail",
+      "value": ""
+    },
+    {
+      "key": "customerId",
+      "value": ""
+    },
+    {
+      "key": "adminId",
+      "value": ""
+    },
+    {
+      "key": "potatoId",
+      "value": ""
+    },
+    {
+      "key": "sideId",
+      "value": ""
+    },
+    {
+      "key": "toppingId1",
+      "value": ""
+    },
+    {
+      "key": "toppingId2",
+      "value": ""
+    },
+    {
+      "key": "orderId",
+      "value": ""
+    },
+    {
+      "key": "newMenuId",
+      "value": ""
+    },
+    {
+      "key": "newMenuName",
+      "value": ""
+    },
+    {
+      "key": "newToppingId",
+      "value": ""
     }
   ],
   "item": [
     {
-      "name": "1 Auth",
+      "name": "0 HTTP",
       "item": [
         {
-          "name": "01 Register a new customer",
+          "name": "HTTP request returns JSON",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/menu",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1 Auth and profile (customer)",
+      "item": [
+        {
+          "name": "Register a new customer",
           "request": {
             "method": "POST",
             "header": [
@@ -24,20 +106,11 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/auth/register",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "register"
-              ]
-            },
-            "description": "Expected 201. Password is stored as a bcrypt hash; jwt cookie is set.",
+            "url": "{{baseUrl}}/auth/register",
+            "description": "Creates a customer with a unique email. The password is stored as a bcrypt hash and the jwt cookie is set.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"Sara Ahmed\",\n  \"email\": \"sara@example.com\",\n  \"password\": \"Spuds_2026!\"\n}",
+              "raw": "{\n  \"username\": \"Sara Ahmed\",\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"Spuds_2026!\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -47,12 +120,26 @@
           },
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// A new email every run, so the collection also works on a database that already has users",
+                  "pm.collectionVariables.set(\"customerEmail\", \"sara\" + Date.now() + \"@example.com\");"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 201\", function () {",
                   "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.collectionVariables.set(\"customerId\", pm.response.json().user.id);",
+                  "pm.test(\"Password hash is never returned\", function () {",
+                  "    pm.expect(JSON.stringify(pm.response.json())).to.not.include(\"$2b$\");",
                   "});"
                 ]
               }
@@ -60,7 +147,7 @@
           ]
         },
         {
-          "name": "02 Register with an existing email",
+          "name": "Register with an existing email",
           "request": {
             "method": "POST",
             "header": [
@@ -69,20 +156,11 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/auth/register",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "register"
-              ]
-            },
-            "description": "Expected 409 Conflict.",
+            "url": "{{baseUrl}}/auth/register",
+            "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"Sara Ahmed\",\n  \"email\": \"sara@example.com\",\n  \"password\": \"Spuds_2026!\"\n}",
+              "raw": "{\n  \"username\": \"Sara Ahmed\",\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"Spuds_2026!\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -105,7 +183,7 @@
           ]
         },
         {
-          "name": "03 Register with a weak password",
+          "name": "Register with a weak password",
           "request": {
             "method": "POST",
             "header": [
@@ -114,16 +192,7 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/auth/register",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "register"
-              ]
-            },
+            "url": "{{baseUrl}}/auth/register",
             "description": "",
             "body": {
               "mode": "raw",
@@ -150,7 +219,7 @@
           ]
         },
         {
-          "name": "04 Login with wrong password",
+          "name": "Register with an invalid email",
           "request": {
             "method": "POST",
             "header": [
@@ -159,20 +228,47 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/auth/login",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "login"
-              ]
-            },
-            "description": "Expected 401. Also logged in logs/security.log.",
+            "url": "{{baseUrl}}/auth/register",
+            "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"sara@example.com\",\n  \"password\": \"Wrong_Pass1!\"\n}",
+              "raw": "{\n  \"username\": \"Omar\",\n  \"email\": \"omar.example.com\",\n  \"password\": \"Spuds_2026!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login with wrong password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Same message for unknown email and wrong password, so attackers cannot tell which emails exist.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"Wrong_Pass1!\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -195,7 +291,7 @@
           ]
         },
         {
-          "name": "05 Login customer (correct)",
+          "name": "Login customer",
           "request": {
             "method": "POST",
             "header": [
@@ -204,20 +300,11 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/auth/login",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "login"
-              ]
-            },
-            "description": "Expected 200. Open Cookies: jwt is HttpOnly, Secure, SameSite=Strict.",
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Open the Cookies link under Send: jwt is HttpOnly and SameSite=Strict.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"sara@example.com\",\n  \"password\": \"Spuds_2026!\"\n}",
+              "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"Spuds_2026!\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -233,6 +320,9 @@
                 "exec": [
                   "pm.test(\"Status is 200\", function () {",
                   "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"jwt cookie is set\", function () {",
+                  "    pm.expect(pm.cookies.has(\"jwt\")).to.be.true;",
                   "});"
                 ]
               }
@@ -240,55 +330,11 @@
           ]
         },
         {
-          "name": "06 Who am I",
+          "name": "Who am I",
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/auth/me",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "me"
-              ]
-            },
-            "description": ""
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 200\", function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "2 Menu and toppings (public)",
-      "item": [
-        {
-          "name": "07 Get menu",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/menu",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "menu"
-              ]
-            },
+            "url": "{{baseUrl}}/auth/me",
             "description": ""
           },
           "event": [
@@ -306,25 +352,11 @@
           ]
         },
         {
-          "name": "08 Get menu by category (sets menuCategory cookie)",
+          "name": "Get my profile",
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/menu?category=potato",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "menu"
-              ],
-              "query": [
-                {
-                  "key": "category",
-                  "value": "potato"
-                }
-              ]
-            },
+            "url": "{{baseUrl}}/users/me",
             "description": ""
           },
           "event": [
@@ -342,372 +374,7 @@
           ]
         },
         {
-          "name": "09 Get one menu item",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/menu/1",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "menu",
-                "1"
-              ]
-            },
-            "description": ""
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 200\", function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "10 Get menu item that does not exist",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/menu/9999",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "menu",
-                "9999"
-              ]
-            },
-            "description": ""
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 404\", function () {",
-                  "    pm.response.to.have.status(404);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "11 Get toppings",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/toppings",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "toppings"
-              ]
-            },
-            "description": ""
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 200\", function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "3 Orders (customer logged in)",
-      "item": [
-        {
-          "name": "12 Place an order with toppings",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/orders",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "orders"
-              ]
-            },
-            "description": "Expected 201. Total is calculated by the server.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"orderType\": \"delivery\",\n  \"deliveryAddress\": \"12 Tahrir St, Cairo\",\n  \"items\": [\n    {\n      \"menuItemId\": 1,\n      \"quantity\": 2,\n      \"toppingIds\": [\n        1,\n        3\n      ]\n    },\n    {\n      \"menuItemId\": 5,\n      \"quantity\": 1,\n      \"toppingIds\": []\n    }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 201\", function () {",
-                  "    pm.response.to.have.status(201);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "13 Place an order with invalid quantity",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/orders",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "orders"
-              ]
-            },
-            "description": "",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"orderType\": \"pickup\",\n  \"items\": [\n    {\n      \"menuItemId\": 1,\n      \"quantity\": 50,\n      \"toppingIds\": []\n    }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 400\", function () {",
-                  "    pm.response.to.have.status(400);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "14 Delivery without address",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/orders",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "orders"
-              ]
-            },
-            "description": "",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"orderType\": \"delivery\",\n  \"items\": [\n    {\n      \"menuItemId\": 1,\n      \"quantity\": 1\n    }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 400\", function () {",
-                  "    pm.response.to.have.status(400);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "15 My order history",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/orders/my",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "orders",
-                "my"
-              ]
-            },
-            "description": ""
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 200\", function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "16 Track order 1",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/orders/1",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "orders",
-                "1"
-              ]
-            },
-            "description": ""
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 200\", function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "17 Customer tries to add a menu item",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/menu",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "menu"
-              ]
-            },
-            "description": "Expected 403 Forbidden.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Hack Spud\",\n  \"price\": 1,\n  \"category\": \"potato\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 403\", function () {",
-                  "    pm.response.to.have.status(403);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "18 Customer tries to list all users",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/users",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users"
-              ]
-            },
-            "description": ""
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 403\", function () {",
-                  "    pm.response.to.have.status(403);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "19 Update my profile",
+          "name": "Update my profile",
           "request": {
             "method": "PUT",
             "header": [
@@ -716,16 +383,7 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/users/me",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users",
-                "me"
-              ]
-            },
+            "url": "{{baseUrl}}/users/me",
             "description": "",
             "body": {
               "mode": "raw",
@@ -752,20 +410,77 @@
           ]
         },
         {
-          "name": "20 Logout",
+          "name": "Update my profile with an invalid phone",
           "request": {
-            "method": "POST",
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users/me",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"Sara Ahmed\",\n  \"phone\": \"call me\",\n  \"address\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2 Menu and toppings (public)",
+      "item": [
+        {
+          "name": "Get the menu",
+          "request": {
+            "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/auth/logout",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "logout"
-              ]
-            },
+            "url": "{{baseUrl}}/menu",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const items = pm.response.json().data;",
+                  "pm.collectionVariables.set(\"potatoId\", items.find(i => i.CATEGORY === \"potato\").ID);",
+                  "pm.collectionVariables.set(\"sideId\", items.find(i => i.CATEGORY !== \"potato\").ID);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get the menu by category (sets menuCategory cookie)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/menu?category=potato",
             "description": ""
           },
           "event": [
@@ -783,84 +498,12 @@
           ]
         },
         {
-          "name": "21 Place an order without login",
+          "name": "Search the menu",
           "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/orders",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "orders"
-              ]
-            },
-            "description": "Run after logout. Expected 401.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"orderType\": \"pickup\",\n  \"items\": [\n    {\n      \"menuItemId\": 1,\n      \"quantity\": 1\n    }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 401\", function () {",
-                  "    pm.response.to.have.status(401);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "4 Admin",
-      "item": [
-        {
-          "name": "22 Login admin",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/auth/login",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "login"
-              ]
-            },
-            "description": "",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@spuds.com\",\n  \"password\": \"Change_Me_123!\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/menu?search=beef",
+            "description": ""
           },
           "event": [
             {
@@ -877,7 +520,147 @@
           ]
         },
         {
-          "name": "23 Admin adds a menu item",
+          "name": "Get the menu with an invalid category",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/menu?category=pizza",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get the saved menu category preference",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/menu/preference",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get one menu item",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/menu/{{potatoId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get a menu item that does not exist",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/menu/99999",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get a menu item with an invalid ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/menu/abc",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get the toppings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/toppings",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const toppings = pm.response.json().data;",
+                  "pm.collectionVariables.set(\"toppingId1\", toppings[0].ID);",
+                  "pm.collectionVariables.set(\"toppingId2\", toppings[1].ID);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3 Orders (customer)",
+      "item": [
+        {
+          "name": "Place an order with toppings",
           "request": {
             "method": "POST",
             "header": [
@@ -886,19 +669,423 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/menu",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "menu"
-              ]
-            },
+            "url": "{{baseUrl}}/orders",
+            "description": "No prices are sent: the server calculates the total from the database.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderType\": \"delivery\",\n  \"deliveryAddress\": \"12 Tahrir St, Cairo\",\n  \"items\": [\n    {\n      \"menuItemId\": \"{{potatoId}}\",\n      \"quantity\": 2,\n      \"toppingIds\": [\n        \"{{toppingId1}}\",\n        \"{{toppingId2}}\"\n      ]\n    },\n    {\n      \"menuItemId\": \"{{sideId}}\",\n      \"quantity\": 1,\n      \"toppingIds\": []\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.collectionVariables.set(\"orderId\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Place an order with an invalid quantity",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/orders",
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Tuna Melt Spud\",\n  \"description\": \"Tuna, sweetcorn and melted cheese.\",\n  \"price\": 85,\n  \"category\": \"potato\",\n  \"imageUrl\": \"images/classic.svg\",\n  \"isAvailable\": true\n}",
+              "raw": "{\n  \"orderType\": \"pickup\",\n  \"items\": [\n    {\n      \"menuItemId\": \"{{potatoId}}\",\n      \"quantity\": 50,\n      \"toppingIds\": []\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Place a delivery order without an address",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/orders",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderType\": \"delivery\",\n  \"items\": [\n    {\n      \"menuItemId\": \"{{potatoId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Place an order with toppings on a side",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/orders",
+            "description": "Business rule: toppings can only be added to potatoes.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderType\": \"pickup\",\n  \"items\": [\n    {\n      \"menuItemId\": \"{{sideId}}\",\n      \"quantity\": 1,\n      \"toppingIds\": [\n        \"{{toppingId1}}\"\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Place an order with an empty cart",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/orders",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderType\": \"pickup\",\n  \"items\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get my order history",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/orders/my",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get my order preferences (cookies)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/orders/preferences",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get my last order (lastOrderId cookie)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/orders/last",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Track my order",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/orders/{{orderId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Customer tries to add a menu item",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/menu",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Hack Spud\",\n  \"price\": 1,\n  \"category\": \"potato\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Customer tries to list all users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Customer tries to list all orders",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/orders",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Customer tries to change an order status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/orders/{{orderId}}/status",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Completed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout customer",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/auth/logout",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4 Another customer",
+      "item": [
+        {
+          "name": "Register a second customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
+            "description": "Registering logs the new customer in (the jwt cookie now belongs to Omar).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"Omar Ali\",\n  \"email\": \"omar{{$timestamp}}@example.com\",\n  \"password\": \"Spuds_2026!\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -921,7 +1108,56 @@
           ]
         },
         {
-          "name": "24 Admin adds a duplicate menu item",
+          "name": "Second customer tries to view Sara's order",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/orders/{{orderId}}",
+            "description": "Broken access control protection: customers can only view their own orders."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout second customer",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/auth/logout",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5 Without login",
+      "item": [
+        {
+          "name": "Place an order without login",
           "request": {
             "method": "POST",
             "header": [
@@ -930,19 +1166,201 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/menu",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "menu"
-              ]
-            },
+            "url": "{{baseUrl}}/orders",
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Tuna Melt Spud\",\n  \"price\": 85,\n  \"category\": \"potato\"\n}",
+              "raw": "{\n  \"orderType\": \"pickup\",\n  \"items\": [\n    {\n      \"menuItemId\": \"{{potatoId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get my profile without login",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users/me",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout without login",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/auth/logout",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6 Admin: menu, toppings and orders",
+      "item": [
+        {
+          "name": "Login admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.collectionVariables.set(\"adminId\", pm.response.json().user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin gets the full menu (including hidden)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/menu/all",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin adds a menu item",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/menu",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{newMenuName}}\",\n  \"description\": \"Tuna, sweetcorn and melted cheese.\",\n  \"price\": 85,\n  \"category\": \"potato\",\n  \"imageUrl\": \"images/spud.svg\",\n  \"isAvailable\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"newMenuName\", \"Tuna Spud \" + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.collectionVariables.set(\"newMenuId\", pm.response.json().data.ID);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin adds a duplicate menu item",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/menu",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{newMenuName}}\",\n  \"price\": 85,\n  \"category\": \"potato\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -965,7 +1383,7 @@
           ]
         },
         {
-          "name": "25 Admin adds item with negative price",
+          "name": "Admin adds a menu item with a negative price",
           "request": {
             "method": "POST",
             "header": [
@@ -974,15 +1392,7 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/menu",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "menu"
-              ]
-            },
+            "url": "{{baseUrl}}/menu",
             "description": "",
             "body": {
               "mode": "raw",
@@ -1009,7 +1419,43 @@
           ]
         },
         {
-          "name": "26 Admin edits a menu item",
+          "name": "Admin adds a menu item with an invalid category",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/menu",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Pizza\",\n  \"price\": 50,\n  \"category\": \"pizza\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin edits a menu item",
           "request": {
             "method": "PUT",
             "header": [
@@ -1018,20 +1464,11 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/menu/1",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "menu",
-                "1"
-              ]
-            },
+            "url": "{{baseUrl}}/menu/{{newMenuId}}",
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Classic Butter Spud\",\n  \"description\": \"Baked potato with butter, salt and chives.\",\n  \"price\": 60,\n  \"category\": \"potato\",\n  \"imageUrl\": \"images/classic.svg\",\n  \"isAvailable\": true\n}",
+              "raw": "{\n  \"name\": \"{{newMenuName}}\",\n  \"description\": \"Tuna, sweetcorn, cheese and chives.\",\n  \"price\": 90,\n  \"category\": \"potato\",\n  \"imageUrl\": \"images/spud.svg\",\n  \"isAvailable\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1054,69 +1491,11 @@
           ]
         },
         {
-          "name": "27 Admin adds a topping",
+          "name": "Admin deletes a menu item",
           "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/toppings",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "toppings"
-              ]
-            },
-            "description": "",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Pickles\",\n  \"price\": 5\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 201\", function () {",
-                  "    pm.response.to.have.status(201);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "28 Admin lists received orders",
-          "request": {
-            "method": "GET",
+            "method": "DELETE",
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/orders?status=Received",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "orders"
-              ],
-              "query": [
-                {
-                  "key": "status",
-                  "value": "Received"
-                }
-              ]
-            },
+            "url": "{{baseUrl}}/menu/{{newMenuId}}",
             "description": ""
           },
           "event": [
@@ -1134,7 +1513,270 @@
           ]
         },
         {
-          "name": "29 Admin updates order status",
+          "name": "Admin deletes a menu item that does not exist",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/menu/99999",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin gets all toppings (including hidden)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/toppings/all",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin adds a topping",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/toppings",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Pickles {{$timestamp}}\",\n  \"price\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.collectionVariables.set(\"newToppingId\", pm.response.json().data.ID);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin edits a topping",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/toppings/{{newToppingId}}",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Spicy Pickles {{$timestamp}}\",\n  \"price\": 6,\n  \"isAvailable\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin adds a topping with an invalid price",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/toppings",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Free Gold\",\n  \"price\": \"free\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin deletes a topping",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/toppings/{{newToppingId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin lists all orders",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/orders",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin lists received orders",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/orders?status=Received",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin filters with an invalid status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/orders?status=Delivered",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin views an order",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/orders/{{orderId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin moves the order to Preparing",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1143,17 +1785,7 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/orders/1/status",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "orders",
-                "1",
-                "status"
-              ]
-            },
+            "url": "{{baseUrl}}/orders/{{orderId}}/status",
             "description": "The customer's tracking page shows the new status on its next automatic refresh (every 5 seconds).",
             "body": {
               "mode": "raw",
@@ -1180,7 +1812,7 @@
           ]
         },
         {
-          "name": "30 Admin skips a stage (not allowed)",
+          "name": "Admin skips a stage (not allowed)",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1189,17 +1821,7 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/orders/1/status",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "orders",
-                "1",
-                "status"
-              ]
-            },
+            "url": "{{baseUrl}}/orders/{{orderId}}/status",
             "description": "",
             "body": {
               "mode": "raw",
@@ -1226,20 +1848,26 @@
           ]
         },
         {
-          "name": "31 Admin lists all users",
+          "name": "Admin moves the order to Ready",
           "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/users",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users"
-              ]
-            },
-            "description": ""
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/orders/{{orderId}}/status",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Ready\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
           "event": [
             {
@@ -1256,20 +1884,135 @@
           ]
         },
         {
-          "name": "32 Admin deletes a user that does not exist",
+          "name": "Admin completes the order",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/orders/{{orderId}}/status",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Completed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin changes a completed order (not allowed)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/orders/{{orderId}}/status",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Cancelled\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7 Admin: users",
+      "item": [
+        {
+          "name": "Admin lists all users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"No password hashes in the list\", function () {",
+                  "    pm.expect(JSON.stringify(pm.response.json())).to.not.include(\"PASSWORD\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin tries to delete their own account",
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/users/9999",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users",
-                "9999"
-              ]
-            },
+            "url": "{{baseUrl}}/users/{{adminId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin deletes a user that does not exist",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/users/99999",
             "description": ""
           },
           "event": [
@@ -1285,14 +2028,58 @@
               }
             }
           ]
+        },
+        {
+          "name": "Admin deletes the test customer",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/users/{{customerId}}",
+            "description": "The customer's orders are kept (USER_ID becomes NULL, ON DELETE SET NULL)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout admin",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/auth/logout",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
-      "name": "5 Rate limiting",
+      "name": "8 Rate limiting (run on its own)",
       "item": [
         {
-          "name": "33 Login attempt (send 6 times quickly)",
+          "name": "Login attempt: send this 6 times quickly",
           "request": {
             "method": "POST",
             "header": [
@@ -1301,27 +2088,31 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/auth/login",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "login"
-              ]
-            },
-            "description": "The 6th request within one minute returns 429 Too Many Requests.",
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Wait one minute after the main run, then click Send 6 times. Attempts 1 to 5 return 401; the 6th returns 429 Too Many Requests.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"sara@example.com\",\n  \"password\": \"Wrong_Pass1!\"\n}",
+              "raw": "{\n  \"email\": \"attacker@example.com\",\n  \"password\": \"Wrong_Pass1!\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401 (attempts 1-5) or 429 (attempt 6)\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([401, 429]);",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     }

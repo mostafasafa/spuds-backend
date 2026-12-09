@@ -1,7 +1,6 @@
-// const path = require('path');
+const path = require('path');
 const express = require('express');
 const cookieParser = require('cookie-parser');
-const cors = require('cors');
 const dotenv = require('dotenv');
 dotenv.config();
 
@@ -21,13 +20,7 @@ const app = express();
 app.use(logRequest);
 
 // Use middleware to parse JSON data from request bodies (limit stops huge bodies)
-app.use(express.json());
-
-// CORS: only the frontend origin may call the API, with cookies (Lab 11)
-app.use(cors({
-  origin: process.env.FRONTEND_ORIGIN,
-  credentials: true
-}));
+app.use(express.json({ limit: '10kb' }));
 
 app.use(cookieParser());
 
@@ -39,14 +32,15 @@ app.use('/api/v1/menu', menuRouter);
 app.use('/api/v1/toppings', toppingRouter);
 app.use('/api/v1/orders', orderRouter);
 
-// Serve the frontend from the same HTTPS server (Lab 11: "frontend served from same server").
-// Same origin = the SameSite=Strict cookie is always sent and the browser needs no CORS.
-// del: use cors
+// Serve the frontend from the same server (Lab 11: "frontend served from same server").
+// Same origin (http://localhost:5000) = the browser sends the login cookie and no CORS is needed.
 if (process.env.FRONTEND_DIR) {
   app.use(express.static(path.resolve(__dirname, process.env.FRONTEND_DIR)));
 }
 
-
+// Unknown API routes and errors
+app.use('/api', notFound);
+app.use(errorHandler);
 
 module.exports = {
   app,

@@ -1,7 +1,6 @@
 const menuModel = require('../models/menuModel');
 const { isPositiveId, cleanText } = require('../utils/validators');
-const { preferenceCookieOptions } = require('../utils/cookieOptions');
-
+// update: cookie options to be hard coded instead of imported from another file
 // GET /api/v1/menu?category=potato&search=beef
 // Public. Remembers the last chosen category in a preference cookie.
 const retrieveMenu = async (req, res) => {

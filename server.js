@@ -1,6 +1,8 @@
-const fs = require('fs');
-const http = require('http');
-const https = require('https');
+// const fs = require('fs');
+// const http = require('http');
+// const https = require('https');
+
+// update: use our server
 const { app } = require('./index.js');
 const {
   db,
@@ -41,45 +43,45 @@ async function createTables() {
 
 async function startServer() {
   try {
-    await createTables();
-    await seedDatabase();
+    await createTables(); 
+    await seedDatabase(); // del: no seeding
 
-    const hasCertificate = fs.existsSync(process.env.SSL_KEY_PATH || '') &&
-      fs.existsSync(process.env.SSL_CERT_PATH || '');
+    // const hasCertificate = fs.existsSync(process.env.SSL_KEY_PATH || '') &&
+    //   fs.existsSync(process.env.SSL_CERT_PATH || '');
 
-    if (hasCertificate) {
+    // if (hasCertificate) {
       // HTTPS server (Lab 4.1 server example, with the https module and a certificate):
       // the API and the frontend both use encrypted TLS connections.
-      const httpsServer = https.createServer({
-        key: fs.readFileSync(process.env.SSL_KEY_PATH),
-        cert: fs.readFileSync(process.env.SSL_CERT_PATH)
-      }, app);
+      // const httpsServer = https.createServer({
+      //   key: fs.readFileSync(process.env.SSL_KEY_PATH),
+      //   cert: fs.readFileSync(process.env.SSL_CERT_PATH)
+      // }, app);
 
-      httpsServer.listen(httpsPort, hostname, () => {
-        console.log(`HTTPS server running at https://${hostname}:${httpsPort}`);
-      });
+      // httpsServer.listen(httpsPort, hostname, () => {
+      //   console.log(`HTTPS server running at https://${hostname}:${httpsPort}`);
+      // });
 
       // Plain HTTP server: never serves data, only redirects to HTTPS (301)
-      const httpServer = http.createServer((req, res) => {
-        res.statusCode = 301;
-        res.setHeader('Location', `https://${hostname}:${httpsPort}${req.url}`);
-        res.end();
-      });
+      // const httpServer = http.createServer((req, res) => {
+      //   res.statusCode = 301;
+      //   res.setHeader('Location', `https://${hostname}:${httpsPort}${req.url}`);
+      //   res.end();
+      // });
 
-      httpServer.listen(httpPort, hostname, () => {
+      app.listen(httpPort, hostname, () => {
         console.log(`HTTP server running at http://${hostname}:${httpPort} (redirects to HTTPS)`);
       });
-    } else {
-      // Fallback for development without a certificate (README explains how to create one)
-      console.warn('No SSL certificate found: running over plain HTTP only.');
-      console.warn('Set COOKIE_SECURE=false in .env or the login cookie will not be saved.');
+    // } else {
+    //   // Fallback for development without a certificate (README explains how to create one)
+    //   console.warn('No SSL certificate found: running over plain HTTP only.');
+    //   console.warn('Set COOKIE_SECURE=false in .env or the login cookie will not be saved.');
 
-      const httpServer = http.createServer(app);
+    //   const httpServer = http.createServer(app);
 
-      httpServer.listen(httpPort, hostname, () => {
-        console.log(`Server is running at http://${hostname}:${httpPort}`);
-      });
-    }
+    //   httpServer.listen(httpPort, hostname, () => {
+    //     console.log(`Server is running at http://${hostname}:${httpPort}`);
+    //   });
+    // }
   } catch (error) {
     console.error('Error initializing the database:', error);
     process.exitCode = 1;

@@ -5,7 +5,7 @@ const { calculateOrder } = require('../utils/pricing');
 const { isValidStatus, canChangeStatus, ORDER_STATUSES } = require('../utils/orderStatus');
 const { isPositiveId, cleanText } = require('../utils/validators');
 const { preferenceCookieOptions } = require('../utils/cookieOptions');
-const logSecurityEvent = require('../utils/securityLogger');
+const logSecurityEvent = require('../utils/securityLogger'); // remove logger
 
 // POST /api/v1/orders  (customer; body already checked by validateOrder)
 const placeOrder = async (req, res) => {

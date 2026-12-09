@@ -26,22 +26,18 @@ test('total is calculated on the server from database prices', () => {
 });
 
 test('an unavailable topping is rejected with its name', () => {
-    assert.throws(
-        () => calculateOrder([{ menuItemId: 1, quantity: 1, toppingIds: [8] }], menuRows, toppingRows),
-        /Jalapenos/
-    );
+    const result = calculateOrder([{ menuItemId: 1, quantity: 1, toppingIds: [8] }], menuRows, toppingRows);
+    assert.match(result.error, /Jalapenos/);
 });
 
 test('an unknown or unavailable menu item is rejected', () => {
-    assert.throws(() => calculateOrder([{ menuItemId: 99, quantity: 1, toppingIds: [] }], menuRows, toppingRows));
-    assert.throws(() => calculateOrder([{ menuItemId: 9, quantity: 1, toppingIds: [] }], menuRows, toppingRows));
+    assert.ok(calculateOrder([{ menuItemId: 99, quantity: 1, toppingIds: [] }], menuRows, toppingRows).error);
+    assert.ok(calculateOrder([{ menuItemId: 9, quantity: 1, toppingIds: [] }], menuRows, toppingRows).error);
 });
 
 test('toppings are only allowed on potatoes', () => {
-    assert.throws(
-        () => calculateOrder([{ menuItemId: 5, quantity: 1, toppingIds: [1] }], menuRows, toppingRows),
-        /only be added to potatoes/
-    );
+    const result = calculateOrder([{ menuItemId: 5, quantity: 1, toppingIds: [1] }], menuRows, toppingRows);
+    assert.match(result.error, /only be added to potatoes/);
 });
 
 test('roundMoney keeps two decimals', () => {

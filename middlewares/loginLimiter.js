@@ -1,5 +1,5 @@
 const rateLimit = require('express-rate-limit');
-const logSecurityEvent = require('../utils/securityLogger');
+const logSecurityEvent = require('../utils/securityLogger'); // del: remove all loggers
 
 // Lab 9.2: allow up to five login attempts from one IP address in one minute.
 // The 6th request gets 429 Too Many Requests. Other APIs still work.

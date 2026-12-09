@@ -10,7 +10,6 @@ const db = mysql.createPool({
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
-    connectionLimit: 10
 }); // configs
 
 // Parents first, children after (Lecture 8: Create Table)
@@ -66,6 +65,8 @@ const createOrderTable = `CREATE TABLE IF NOT EXISTS ORDERS (
 
 // Order items: one order has many items (1:M), CASCADE removes them with the order.
 // UNIT_PRICE is copied at order time so later menu price changes do not change old orders.
+
+// del: on delete cascade
 const createOrderItemTable = `CREATE TABLE IF NOT EXISTS ORDER_ITEMS (
         ID INT AUTO_INCREMENT PRIMARY KEY,
         ORDER_ID INT NOT NULL,

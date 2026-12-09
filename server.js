@@ -11,7 +11,6 @@ const {
   createOrderItemTable,
   createOrderItemToppingTable } = require('./db.js');
 const seedDatabase = require('./utils/seed.js');
-const { attachRealtime } = require('./utils/realtime.js');
 const dotenv = require('dotenv');
 dotenv.config();
 
@@ -50,17 +49,14 @@ async function startServer() {
 
     if (hasCertificate) {
       // HTTPS server (Lab 4.1 server example, with the https module and a certificate):
-      // the API, the frontend and the WebSocket all use encrypted TLS connections.
+      // the API and the frontend both use encrypted TLS connections.
       const httpsServer = https.createServer({
         key: fs.readFileSync(process.env.SSL_KEY_PATH),
         cert: fs.readFileSync(process.env.SSL_CERT_PATH)
       }, app);
 
-      attachRealtime(httpsServer); // wss:// on the same port
-
       httpsServer.listen(httpsPort, hostname, () => {
         console.log(`HTTPS server running at https://${hostname}:${httpsPort}`);
-        console.log(`WebSocket running at wss://${hostname}:${httpsPort}/ws`);
       });
 
       // Plain HTTP server: never serves data, only redirects to HTTPS (301)
@@ -79,7 +75,6 @@ async function startServer() {
       console.warn('Set COOKIE_SECURE=false in .env or the login cookie will not be saved.');
 
       const httpServer = http.createServer(app);
-      attachRealtime(httpServer);
 
       httpServer.listen(httpPort, hostname, () => {
         console.log(`Server is running at http://${hostname}:${httpPort}`);

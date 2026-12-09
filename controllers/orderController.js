@@ -6,7 +6,6 @@ const { isValidStatus, canChangeStatus, ORDER_STATUSES } = require('../utils/ord
 const { isPositiveId, cleanText } = require('../utils/validators');
 const { preferenceCookieOptions } = require('../utils/cookieOptions');
 const logSecurityEvent = require('../utils/securityLogger');
-const { notifyUser, notifyAdmins } = require('../utils/realtime');
 
 // POST /api/v1/orders  (customer; body already checked by validateOrder)
 const placeOrder = async (req, res) => {
@@ -44,14 +43,6 @@ const placeOrder = async (req, res) => {
         // 4. Preference cookies: remember the order type and the last order for tracking
         res.cookie('preferredOrderType', orderType, preferenceCookieOptions);
         res.cookie('lastOrderId', String(orderId), preferenceCookieOptions);
-
-        // 5. WebSocket: tell the kitchen dashboard about the new order straight away
-        notifyAdmins({
-            type: 'newOrder',
-            orderId: order.ID,
-            total: Number(order.TOTAL),
-            orderType: order.ORDER_TYPE
-        });
 
         return res.status(201).json({
             message: "Order placed successfully",
@@ -231,13 +222,6 @@ const changeOrderStatus = async (req, res) => {
         }
 
         await orderModel.updateOrderStatus(id, newStatus);
-
-        // WebSocket: push the new status to the customer's tracking page and other admins
-        const message = { type: 'orderStatus', orderId: id, status: newStatus };
-        if (order.USER_ID) {
-            notifyUser(order.USER_ID, message);
-        }
-        notifyAdmins(message);
 
         return res.status(200).json({
             message: "Order status updated",

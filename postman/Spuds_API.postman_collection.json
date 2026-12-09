@@ -1154,7 +1154,7 @@
                 "status"
               ]
             },
-            "description": "Customer's tracking page updates live through the WebSocket.",
+            "description": "The customer's tracking page shows the new status on its next automatic refresh (every 5 seconds).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"status\": \"Preparing\"\n}",

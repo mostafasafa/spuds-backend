@@ -1,8 +1,8 @@
 # Spuds Backend (REST API)
 
-Spuds is a food-ordering web application for a single baked-potato restaurant. Customers browse the menu, build their own loaded potato with live pricing, add items to a cart, place pickup or delivery orders and follow the order status live. Restaurant staff use an admin dashboard to manage the menu, toppings, orders and user accounts.
+Spuds is a food-ordering web application for a single baked-potato restaurant. Customers browse the menu, build their own loaded potato with live pricing, add items to a cart, place pickup or delivery orders and follow the order status, which refreshes automatically. Restaurant staff use an admin dashboard to manage the menu, toppings, orders and user accounts.
 
-This repository is the **backend**: a versioned REST API (`/api/v1`) built with Node.js and Express, storing data in MySQL. It follows the MVC pattern (routes → middlewares → controllers → models), uses JWTs in secure HttpOnly cookies for sessions, serves everything over **HTTPS**, and pushes live order updates to the browser with **WebSockets**. All data exchange with the frontend is JSON.
+This repository is the **backend**: a versioned REST API (`/api/v1`) built with Node.js and Express, storing data in MySQL. It follows the MVC pattern (routes → middlewares → controllers → models), uses JWTs in secure HttpOnly cookies for sessions, and serves everything over **HTTPS**. The order tracking page and the admin dashboard refresh the order status automatically every few seconds. All data exchange with the frontend is JSON.
 
 Frontend repository: `spuds-frontend` (link in the project report).
 
@@ -21,7 +21,7 @@ Only packages used in the module labs are installed:
 | express-rate-limit | Limits login attempts (5 per minute per IP) and API flooding |
 | dotenv | Loads secrets from `.env` |
 
-HTTPS, WebSockets, logging and unit tests use **built-in Node.js modules only** (`https`, `http`, `crypto`, `fs`, `node:test`). No extra package is needed for them.
+HTTPS, logging and unit tests use **built-in Node.js modules only** (`https`, `http`, `fs`, `node:test`). No extra package is needed for them.
 
 ## Steps to run
 
@@ -47,7 +47,6 @@ HTTPS, WebSockets, logging and unit tests use **built-in Node.js modules only** 
    npm start
    ```
    - App + API: `https://localhost:5443` (accept the browser warning once, because the certificate is self-signed)
-   - WebSocket: `wss://localhost:5443/ws`
    - `http://localhost:5000` only redirects to HTTPS (301)
 7. **Run the unit tests**:
    ```bash
@@ -97,7 +96,7 @@ routes/              URL + method -> middlewares -> controller
 middlewares/         verifyToken, verifyRole, validation, rate limits, logging, errors
 controllers/         request/response logic and status codes
 models/              SQL only, always with ? placeholders
-utils/               JWT signing, cookie flags, pricing, WebSocket, security log, seed
+utils/               JWT signing, cookie flags, pricing, order status rules, security log, seed
 database/schema.sql  the schema for MySQL Workbench
 tests/               unit tests (node --test)
 postman/             Postman collection
@@ -111,6 +110,6 @@ postman/             Postman collection
 - Every query uses placeholders; registration uses a prepared statement; orders are saved in a transaction.
 - Server-side validation of every input and server-side price calculation.
 - Login rate limit (5/min/IP) and general API rate limit.
-- CORS allows only the frontend origin; WebSocket checks the Origin header and the JWT cookie.
+- CORS allows only the frontend origin, with credentials.
 - HTTPS for all traffic; HTTP only redirects.
 - Security events are written to `logs/security.log` (no passwords or tokens).

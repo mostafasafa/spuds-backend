@@ -1,34 +1,46 @@
+const path = require('path');
 const express = require('express');
 const cookieParser = require('cookie-parser');
-const rateLimit = require('express-rate-limit');
-const cors = require('cors');
+const dotenv = require('dotenv');
+dotenv.config();
 
 const userRouter = require('./routes/userRoutes');
 const authRouter = require('./routes/authRoutes');
-const tripRouter = require('./routes/tripRoutes');
+const menuRouter = require('./routes/menuRoutes');
+const toppingRouter = require('./routes/toppingRoutes');
+const orderRouter = require('./routes/orderRoutes');
+const { apiLimiter } = require('./middlewares/loginLimiter');
+const logRequest = require('./middlewares/logRequest');
+const { notFound, errorHandler } = require('./middlewares/errorHandler');
 
 // Create an instance of the Express application
-const app = express(); 
+const app = express();
 
-// Rate limiting middleware to prevent abuse
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 5, // Limit each IP to 5 requests per windowMs
-  message: 'Too many requests from this IP, please try again later.'
-});
- 
-// Use middleware to parse JSON data from request bodies
-app.use(express.json());
-app.use(cors({
-  origin: 'http://127.0.0.1:5500',
-  credentials: true
-}));
+// Middleware runs top to bottom, so order matters (Lecture 8)
+app.use(logRequest);
+
+// Use middleware to parse JSON data from request bodies (limit stops huge bodies)
+app.use(express.json({ limit: '10kb' }));
+
 app.use(cookieParser());
-app.use(limiter); // Apply rate limiting to all requests
 
-app.use('/users', userRouter);
-app.use('/auth', authRouter);
-app.use('/trips', tripRouter);
+// Versioned API routes (/api/v1), rate limited
+app.use('/api/v1', apiLimiter);
+app.use('/api/v1/auth', authRouter);
+app.use('/api/v1/users', userRouter);
+app.use('/api/v1/menu', menuRouter);
+app.use('/api/v1/toppings', toppingRouter);
+app.use('/api/v1/orders', orderRouter);
+
+// Serve the frontend from the same server (Lab 11: "frontend served from same server").
+// Same origin (http://localhost:5000) = the browser sends the login cookie and no CORS is needed.
+if (process.env.FRONTEND_DIR) {
+  app.use(express.static(path.resolve(__dirname, process.env.FRONTEND_DIR)));
+}
+
+// Unknown API routes and errors
+app.use('/api', notFound);
+app.use(errorHandler);
 
 module.exports = {
   app,

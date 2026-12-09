@@ -1,22 +1,36 @@
-const jwt = require('jsonwebtoken');
 const bcrypt = require('bcrypt');
-const { db } = require('../db');
 const dotenv = require('dotenv');
+const { db } = require('../db');
 const {
     sanitizeInput,
+    cleanText,
     validateRequired,
     validateEmail,
-    validatePassword
+    validatePassword,
+    validateName
 } = require('../utils/validators');
-const signToken = require('../utils/signToken')
+const signToken = require('../utils/signToken');
 
 dotenv.config();
 
+// Puts the JWT in an HttpOnly cookie. The token is NOT sent in the JSON body (Lab 9.2).
+const sendAuthCookie = (res, id, role) => {
+    const token = signToken(id, role);
+
+    res.cookie('jwt', token, {
+        httpOnly: true,            // JavaScript in the browser cannot read the cookie (XSS)
+        secure: false,             // Set to true in production (HTTPS). We run locally on http.
+        sameSite: 'strict',        // Not sent on requests from other websites (CSRF)
+        maxAge: 2 * 60 * 60 * 1000 // 2 hours, same as JWT_EXPIRES_IN
+    });
+};
+
+// POST /api/v1/auth/register
 const registerUser = async (req, res) => {
     const { username, email, password } = req.body;
 
     // 1. Clean input
-    const cleanUsername = sanitizeInput(username);
+    const cleanUsername = cleanText(username);
     const cleanEmail = sanitizeInput(email);
 
     // Do NOT trim or lowercase passwords
@@ -38,7 +52,15 @@ const registerUser = async (req, res) => {
         });
     }
 
-    // 3. Validate email
+    // 3. Validate name and email
+    const nameError = validateName(cleanUsername);
+
+    if (nameError) {
+        return res.status(400).json({
+            message: nameError
+        });
+    }
+
     const emailError = validateEmail(cleanEmail);
 
     if (emailError) {
@@ -47,7 +69,7 @@ const registerUser = async (req, res) => {
         });
     }
 
-    // 4. Validate password
+    // 4. Validate password (strong password policy)
     const passwordError = validatePassword(cleanPassword);
 
     if (passwordError) {
@@ -56,37 +78,44 @@ const registerUser = async (req, res) => {
         });
     }
 
-    // 5. Hash password using bcrypt
+    // 5. Hash password using bcrypt, then save with a prepared statement (Lab 8)
+    let connection;
+
     try {
         const hashedPassword = await bcrypt.hash(cleanPassword, 12);
 
-        // 6. Parameterized query
+        connection = await db.getConnection();
+
         const query = `
             INSERT INTO USERS (USERNAME, EMAIL, PASSWORD, ROLE)
             VALUES (?, ?, ?, ?)
         `;
 
-        const [result] = await db.query(query, [
+        // Step 1: Prepare the statement
+        const statement = await connection.prepare(query);
+
+        // Step 2: Execute with actual values.
+        // The role is always 'customer': a person signing up can never choose to be an admin.
+        const [result] = await statement.execute([
             cleanUsername,
             cleanEmail,
             hashedPassword,
-            'user'
+            'customer'
         ]);
 
-        // create token
-        const token = signToken(result.insertId, 'user');
+        await statement.close();
 
-        // set token in cookie
-        res.cookie('jwt', token, {
-            httpOnly: true,
-            secure: false, // Set to true in production
-            sameSite: 'lax', // Adjust based on your needs
-            maxAge: 60 * 60 * 1000 // 1 hour
-        });
+        // 6. Log the new user in straight away
+        sendAuthCookie(res, result.insertId, 'customer');
 
         return res.status(201).json({
             message: 'User registered successfully',
-            token: token
+            user: {
+                id: result.insertId,
+                username: cleanUsername,
+                email: cleanEmail,
+                role: 'customer'
+            }
         });
 
     } catch (error) {
@@ -99,37 +128,35 @@ const registerUser = async (req, res) => {
         return res.status(500).json({
             message: 'Registration error'
         });
+    } finally {
+        if (connection) connection.release();
     }
 };
 
+// POST /api/v1/auth/login
 const loginUser = async (req, res) => {
     const { email, password } = req.body;
 
     const cleanEmail = sanitizeInput(email);
 
-    if (!cleanEmail || !password) {
+    if (!cleanEmail || typeof password !== 'string' || !password) {
         return res.status(400).json({
             message: 'Please provide both email and password.'
         });
     }
 
-    // Parameterized query prevents SQL injection
-    const query = `
-        SELECT * FROM USERS WHERE EMAIL = ?
-    `;
-
     try {
-        const [users] = await db.query(query, [
-            cleanEmail
-        ]);
+        // Parameterized query prevents SQL injection
+        const [users] = await db.query(`SELECT * FROM USERS WHERE EMAIL = ?`, [cleanEmail]);
+        const user = users[0];
 
-        if (users.length === 0) {
+        // Same message for "no user" and "wrong password" so attackers cannot
+        // find out which emails are registered
+        if (!user) {
             return res.status(401).json({
                 message: 'Invalid email or password.'
             });
         }
-
-        const user = users[0];
 
         // Compare entered password with stored hash
         const isMatch = await bcrypt.compare(
@@ -143,16 +170,8 @@ const loginUser = async (req, res) => {
             });
         }
 
-        // create token
-        const token = signToken(user.ID, user.ROLE);
-
-        // Set token in cookie
-        res.cookie('jwt', token, {
-            httpOnly: true,
-            secure: false, // Set to true in production
-            sameSite: 'lax', 
-            maxAge: 60 * 60 * 1000 // 1 hour
-        });
+        // create token and set it in the cookie
+        sendAuthCookie(res, user.ID, user.ROLE);
 
         return res.status(200).json({
             message: 'User logged in successfully',
@@ -171,20 +190,54 @@ const loginUser = async (req, res) => {
     }
 };
 
+// POST /api/v1/auth/logout
 const logoutUser = (req, res) => {
+    // clearCookie must use the same flags (without maxAge) to remove the cookie
     res.clearCookie('jwt', {
         httpOnly: true,
         secure: false, // Set to true in production
-        sameSite: 'lax'
+        sameSite: 'strict'
     });
 
     return res.status(200).json({
         message: 'User logged out successfully'
     });
-}
+};
+
+// GET /api/v1/auth/me  (used by the frontend to check who is logged in)
+const getCurrentUser = async (req, res) => {
+    try {
+        const [users] = await db.query(
+            `SELECT ID, USERNAME, EMAIL, PHONE, ADDRESS, ROLE, CREATED_AT FROM USERS WHERE ID = ?`,
+            [req.user.id]
+        );
+        const user = users[0];
+
+        // The token is valid but the account was deleted
+        if (!user) {
+            res.clearCookie('jwt', {
+                httpOnly: true,
+                secure: false, // Set to true in production
+                sameSite: 'strict'
+            });
+            return res.status(401).json({
+                message: 'Account no longer exists'
+            });
+        }
+
+        return res.status(200).json({
+            user
+        });
+    } catch (error) {
+        return res.status(500).json({
+            message: 'Database error'
+        });
+    }
+};
 
 module.exports = {
     registerUser,
     loginUser,
-    logoutUser
+    logoutUser,
+    getCurrentUser
 };

@@ -103,7 +103,9 @@ const registerUser = async (req, res) => {
             'customer'
         ]);
 
-        await statement.close();
+                // Close the statement AND remove it from mysql2's cache.
+        // (statement.close() alone leaves a closed copy in the cache, so the next sign-up fails with 500)
+        connection.unprepare(query);
 
         // 6. Log the new user in straight away
         sendAuthCookie(res, result.insertId, 'customer');

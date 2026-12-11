@@ -352,6 +352,60 @@
           ]
         },
         {
+          "name": "Use the token from another browser",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "User-Agent",
+                "value": "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/me",
+            "description": "Bonus: token behaviour. Same cookie, but a different browser (User-Agent), so the fingerprint does not match and the token is rejected."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Use the token from another website",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "https://evil.example"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/me",
+            "description": "Bonus: token behaviour. Same cookie, but the request comes from another origin, so the token is rejected."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Get my profile",
           "request": {
             "method": "GET",

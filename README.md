@@ -101,3 +101,4 @@ postman/             Postman collection
 - Server-side validation of every input and server-side price calculation.
 - Login rate limit (5/min/IP) and general API rate limit.
 - The frontend is served by the same server (same origin), so no CORS is needed.
+- **Bonus: token behaviour.** At login the server builds a fingerprint of the browser (User-Agent), the machine (IP address) and the origin, hashes it with Node's built-in `crypto` module (`utils/fingerprint.js`) and stores it in the JWT. `verifyToken` rebuilds the fingerprint on every request, so a token copied to another browser, machine or website is rejected with 401. No extra package is used.

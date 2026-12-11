@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const { getFingerprint } = require('../utils/fingerprint');
 
 // Authentication: "Who are you?" (Lab 9.1)
 // Reads the JWT from the HttpOnly cookie, verifies the signature and expiry,
@@ -12,21 +13,29 @@ const verifyToken = (req, res, next) => {
         });
     }
 
+    let decoded;
     try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        req.user = {
-            id: decoded.id,
-            role: decoded.role
-        }
-
-        next();
-
+        decoded = jwt.verify(token, process.env.JWT_SECRET);
     } catch (error){
         return res.status(401).json({
             message: "Invalid or expired token"
         });
     }
 
+    // Bonus: token behaviour. The token only works from the browser, machine and
+    // origin that logged in. A copied (external) token gives a different fingerprint.
+    if (!decoded.fp || decoded.fp !== getFingerprint(req)) {
+        return res.status(401).json({
+            message: "Token rejected: it was not issued to this browser"
+        });
+    }
+
+    req.user = {
+        id: decoded.id,
+        role: decoded.role
+    }
+
+    next();
 }
 
 // Authorization: "What can you do?" (Lab 9.2: verifyRole)

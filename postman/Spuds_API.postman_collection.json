@@ -707,6 +707,33 @@
               }
             }
           ]
+        },
+        {
+          "name": "Countdown to Avengers: Doomsday (bonus)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/countdown",
+            "description": "Bonus: the server calculates the time left until the release in Egypt with its own clock."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Server sends the time left\", function () {",
+                  "    const d = pm.response.json().data;",
+                  "    pm.expect(d.remainingMs).to.be.a('number');",
+                  "    pm.expect(d.releaseAt).to.eql('2026-12-16T22:00:00.000Z');",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },

@@ -4,8 +4,8 @@ const { RELEASE, getCountdown } = require('../utils/countdown');
 
 const release = new Date(RELEASE.releaseAt).getTime();
 
-test('the release is midnight 17 December 2026 in Cairo (22:00 UTC on the 16th)', () => {
-    assert.strictEqual(new Date(release).toISOString(), '2026-12-16T22:00:00.000Z');
+test('the release is midnight 16 December 2026 in Cairo (22:00 UTC on the 15th)', () => {
+    assert.strictEqual(new Date(release).toISOString(), '2026-12-15T22:00:00.000Z');
 });
 
 test('the countdown is split into days, hours, minutes and seconds', () => {

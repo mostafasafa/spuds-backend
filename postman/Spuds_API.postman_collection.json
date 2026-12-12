@@ -728,7 +728,7 @@
                   "pm.test(\"Server sends the time left\", function () {",
                   "    const d = pm.response.json().data;",
                   "    pm.expect(d.remainingMs).to.be.a('number');",
-                  "    pm.expect(d.releaseAt).to.eql('2026-12-16T22:00:00.000Z');",
+                  "    pm.expect(d.releaseAt).to.eql('2026-12-15T22:00:00.000Z');",
                   "});"
                 ]
               }

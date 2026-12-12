@@ -9,6 +9,7 @@ const authRouter = require('./routes/authRoutes');
 const menuRouter = require('./routes/menuRoutes');
 const toppingRouter = require('./routes/toppingRoutes');
 const orderRouter = require('./routes/orderRoutes');
+const countdownRouter = require('./routes/countdownRoutes');
 const { apiLimiter } = require('./middlewares/loginLimiter');
 const logRequest = require('./middlewares/logRequest');
 const { notFound, errorHandler } = require('./middlewares/errorHandler');
@@ -31,6 +32,7 @@ app.use('/api/v1/users', userRouter);
 app.use('/api/v1/menu', menuRouter);
 app.use('/api/v1/toppings', toppingRouter);
 app.use('/api/v1/orders', orderRouter);
+app.use('/api/v1/countdown', countdownRouter); // bonus: release countdown
 
 // Serve the frontend from the same server (Lab 11: "frontend served from same server").
 // Same origin (http://localhost:5000) = the browser sends the login cookie and no CORS is needed.

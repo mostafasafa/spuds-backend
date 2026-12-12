@@ -352,6 +352,60 @@
           ]
         },
         {
+          "name": "Use the token from another browser",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "User-Agent",
+                "value": "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/me",
+            "description": "Bonus: token behaviour. Same cookie, but a different browser (User-Agent), so the fingerprint does not match and the token is rejected."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Use the token from another website",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "https://evil.example"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/me",
+            "description": "Bonus: token behaviour. Same cookie, but the request comes from another origin, so the token is rejected."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Get my profile",
           "request": {
             "method": "GET",
@@ -649,6 +703,33 @@
                   "const toppings = pm.response.json().data;",
                   "pm.collectionVariables.set(\"toppingId1\", toppings[0].ID);",
                   "pm.collectionVariables.set(\"toppingId2\", toppings[1].ID);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Countdown to Avengers: Doomsday (bonus)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/countdown",
+            "description": "Bonus: the server calculates the time left until the release in Egypt with its own clock."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Server sends the time left\", function () {",
+                  "    const d = pm.response.json().data;",
+                  "    pm.expect(d.remainingMs).to.be.a('number');",
+                  "    pm.expect(d.releaseAt).to.eql('2026-12-16T22:00:00.000Z');",
+                  "});"
                 ]
               }
             }

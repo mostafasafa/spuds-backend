@@ -76,6 +76,7 @@ Unit tests use Node's built-in test runner (`node:test`), so no extra package is
 | GET | /api/v1/orders/:id | Owner or admin |
 | GET | /api/v1/orders?status= | Admin |
 | PATCH | /api/v1/orders/:id/status | Admin |
+| GET | /api/v1/countdown | Public (bonus: release countdown) |
 
 ## Folder structure
 
@@ -101,3 +102,5 @@ postman/             Postman collection
 - Server-side validation of every input and server-side price calculation.
 - Login rate limit (5/min/IP) and general API rate limit.
 - The frontend is served by the same server (same origin), so no CORS is needed.
+- **Bonus: token behaviour.** At login the server builds a fingerprint of the browser (User-Agent), the machine (IP address) and the origin, hashes it with Node's built-in `crypto` module (`utils/fingerprint.js`) and stores it in the JWT. `verifyToken` rebuilds the fingerprint on every request, so a token copied to another browser, machine or website is rejected with 401. No extra package is used.
+- **Bonus: countdown timer.** `GET /api/v1/countdown` calculates the time left until *Avengers: Doomsday* opens in Egypt (17 December 2026, Cairo time) with the server clock (`utils/countdown.js`). The home page shows it and counts down with `performance.now()`, re-syncing with the server every minute, so changing the device's date or time does not change the countdown.

@@ -10,12 +10,14 @@ const {
     validateName
 } = require('../utils/validators');
 const signToken = require('../utils/signToken');
+const { getFingerprint } = require('../utils/fingerprint');
 
 dotenv.config();
 
 // Puts the JWT in an HttpOnly cookie. The token is NOT sent in the JSON body (Lab 9.2).
-const sendAuthCookie = (res, id, role) => {
-    const token = signToken(id, role);
+// The token also stores the fingerprint of this browser, machine and origin (bonus).
+const sendAuthCookie = (req, res, id, role) => {
+    const token = signToken(id, role, getFingerprint(req));
 
     res.cookie('jwt', token, {
         httpOnly: true,            // JavaScript in the browser cannot read the cookie (XSS)
@@ -108,7 +110,7 @@ const registerUser = async (req, res) => {
         connection.unprepare(query);
 
         // 6. Log the new user in straight away
-        sendAuthCookie(res, result.insertId, 'customer');
+        sendAuthCookie(req, res, result.insertId, 'customer');
 
         return res.status(201).json({
             message: 'User registered successfully',
@@ -173,7 +175,7 @@ const loginUser = async (req, res) => {
         }
 
         // create token and set it in the cookie
-        sendAuthCookie(res, user.ID, user.ROLE);
+        sendAuthCookie(req, res, user.ID, user.ROLE);
 
         return res.status(200).json({
             message: 'User logged in successfully',

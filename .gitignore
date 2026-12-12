@@ -152,3 +152,4 @@ vite.config.ts.timestamp-*
 
 # HTTPS certificate files (never commit private keys)
 certs/
+database/spuds sql.sql
